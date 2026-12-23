@@ -1,34 +1,97 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#dff27a">
   <title>Catatan Service</title>
   <link rel="manifest" href="./manifest.json">
-  <link rel="icon" href="ikon.png">
-  <link rel="apple-touch-icon" href="ikon.png">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="./ikon.png">
+  <link rel="apple-touch-icon" href="./ikon-192.png">
+  <link rel="stylesheet" href="./vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="./vendor/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
-  <div class="atas">
-    <svg viewBox="0 0 320 190" aria-hidden="true">
-      <path d="M30 170 A130 130 0 0 1 290 170" fill="none" stroke="#0b1403" stroke-opacity=".16" stroke-width="22" stroke-linecap="round"/>
-      <path d="M30 170 A130 130 0 0 1 225 57.4" fill="none" stroke="#0b1403" stroke-width="22" stroke-linecap="round"/>
-      <path d="M160 170 L218 82" stroke="#0b1403" stroke-width="9" stroke-linecap="round"/>
-      <circle cx="160" cy="170" r="15" fill="#0b1403"/>
-    </svg>
+
+  <!-- Layar masuk: PIN hanya diminta satu kali per perangkat -->
+  <div id="layarMasuk" class="masuk">
+    <div class="masuk-atas">
+      <svg class="masuk-gauge" viewBox="0 0 320 190" aria-hidden="true">
+        <path d="M30 170 A130 130 0 0 1 290 170" fill="none" stroke="#0b1403" stroke-opacity=".16" stroke-width="22" stroke-linecap="round"/>
+        <path d="M30 170 A130 130 0 0 1 225 57.4" fill="none" stroke="#0b1403" stroke-width="22" stroke-linecap="round"/>
+        <path d="M160 170 L218 82" stroke="#0b1403" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="160" cy="170" r="15" fill="#0b1403"/>
+      </svg>
+    </div>
+    <div class="masuk-bawah">
+      <h1 data-nama-app>Catatan Service</h1>
+      <p>Riwayat, biaya, dan jadwal service mobil dan motor Anda.</p>
+      <form id="formMasuk" novalidate>
+        <div id="isianPin" hidden>
+          <label for="pin">PIN</label>
+          <input id="pin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
+        </div>
+        <button type="submit" id="tombolMasuk" class="btn-utama">Masuk</button>
+        <button type="button" id="tombolPasang" class="btn-kedua" data-aksi="pasang" hidden>Pasang di layar utama</button>
+        <p id="infoMasuk" role="status"></p>
+      </form>
+    </div>
   </div>
-  <main>
-    <h1>Catatan Service</h1>
-    <p>Riwayat, biaya, dan jadwal service mobil dan motor.</p>
-    <a id="masuk" class="masuk" href="#">Masuk</a>
-    <button id="pasang" class="pasang" type="button" hidden>Pasang di layar utama</button>
-    <p id="info" class="info" role="status"></p>
-  </main>
-  <script src="js/config.js"></script>
-  <script src="js/app.js"></script>
+
+  <div id="aplikasi" hidden>
+    <main id="isi">
+      <section id="beranda" class="halaman"></section>
+      <section id="riwayat" class="halaman" hidden></section>
+      <section id="jadwal" class="halaman" hidden></section>
+      <section id="part" class="halaman" hidden></section>
+      <section id="tools" class="halaman" hidden></section>
+      <section id="pengaturan" class="halaman" hidden></section>
+    </main>
+
+    <nav class="navbawah" aria-label="Menu utama">
+      <button type="button" data-ke="beranda"><i class="bi bi-house-door"></i>Beranda</button>
+      <button type="button" data-ke="riwayat"><i class="bi bi-clock-history"></i>Riwayat</button>
+      <button type="button" class="nav-tengah" data-aksi="catat" aria-label="Catat service"><i class="bi bi-plus-lg"></i></button>
+      <button type="button" data-ke="part"><i class="bi bi-gear-wide-connected"></i>Part</button>
+      <button type="button" data-ke="tools"><i class="bi bi-tools"></i>Tools</button>
+    </nav>
+  </div>
+
+  <!-- Dialog serbaguna: form, foto nota, dan konfirmasi -->
+  <div class="modal fade" id="dialog" tabindex="-1" aria-labelledby="dialogJudul">
+    <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered modal-fullscreen-sm-down">
+      <form class="modal-content" id="dialogForm" novalidate>
+        <div class="modal-header">
+          <h2 class="modal-title" id="dialogJudul"></h2>
+          <button type="button" class="tombol-ikon" data-bs-dismiss="modal" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body" id="dialogIsi"></div>
+        <div class="modal-footer" id="dialogKaki"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="konfirmasi" class="konfirmasi" hidden>
+    <div class="konfirmasi-kotak" role="alertdialog" aria-modal="true" aria-labelledby="konfirmasiTeks">
+      <p id="konfirmasiTeks"></p>
+      <div class="baris-tombol">
+        <button type="button" class="btn-kedua" id="konfirmasiBatal">Batal</button>
+        <button type="button" class="btn-bahaya" id="konfirmasiYa">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="proses" class="proses" role="status" hidden><span class="spinner-border spinner-border-sm"></span> <span id="prosesTeks">Menyimpan</span></div>
+  <div id="pesan" class="pesan" role="status" aria-live="polite"></div>
+
+  <datalist id="daftarPerawatan"></datalist>
+  <datalist id="daftarBengkel"></datalist>
+
+  <script src="./vendor/bootstrap.bundle.min.js"></script>
+  <script src="./vendor/chart.umd.js"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>
