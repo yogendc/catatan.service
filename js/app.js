@@ -14,6 +14,24 @@
     info.textContent = 'Membuka aplikasi...';
   });
 
+  // Pemasangan sebagai aplikasi di layar utama
+  const pasang = document.getElementById('pasang');
+  let tawaran = null;
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    tawaran = e;
+    pasang.hidden = false;
+  });
+
+  pasang.addEventListener('click', () => {
+    tawaran.prompt();
+    tawaran = null;
+    pasang.hidden = true;
+  });
+
   // Hapus tulisan "Membuka aplikasi" saat kembali dengan tombol Back.
   window.addEventListener('pageshow', () => { info.textContent = ''; });
 })();

@@ -10,3 +10,6 @@ p { margin: 10px 0 28px; color: #a9b98d; }
 .masuk:focus-visible { outline: 3px solid #f3fae0; outline-offset: 3px; }
 .info { margin: 14px 0 0; }
 .info:empty { display: none; }
+.pasang { width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 16px; background: #22360f; color: #f3fae0; font: inherit; font-weight: 700; cursor: pointer; }
+.pasang[hidden] { display: none; }
+.pasang:focus-visible { outline: 3px solid #f3fae0; outline-offset: 3px; }
