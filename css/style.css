@@ -92,6 +92,10 @@ button:disabled { opacity: .55; cursor: default; }
 .km-besar { font-size: clamp(38px, 11vw, 54px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; }
 .km-besar small { font-size: .45em; font-weight: 600; letter-spacing: 0; }
 .kartu-km .ket { font-size: 14px; color: #3d4a1e; }
+.konsumsi { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; margin-top: 14px; padding: 8px 14px; border-radius: 16px; background: #d8ec74; color: var(--tinta); font-size: 15px; font-weight: 600; text-align: left; }
+.konsumsi i { font-size: 18px; }
+.konsumsi span { flex: 1; }
+.konsumsi b { font-size: 19px; white-space: nowrap; }
 .aksi-cepat { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 18px; }
 .aksi-cepat button { display: grid; justify-items: center; gap: 6px; padding: 0; font-size: 13px; font-weight: 600; color: var(--tinta); }
 .aksi-cepat i { width: 52px; height: 52px; border-radius: 17px; display: grid; place-items: center; background: var(--tinta); color: var(--lime-1); font-size: 21px; }
@@ -147,6 +151,15 @@ button.item:hover { background: var(--kartu-2); }
 [data-theme="light"] .kemajuan div { background: #7f9a1d; }
 .cek { width: 44px; height: 44px; flex: none; border-radius: 14px; border: 2px solid var(--garis); display: grid; place-items: center; font-size: 22px; color: transparent; }
 .cek[aria-checked="true"] { background: var(--lime-2); border-color: var(--lime-2); color: var(--tinta); }
+.cek.masalah { background: var(--bahaya-bg); border-color: var(--bahaya); color: var(--bahaya); }
+.item-teks .teks-masalah { color: var(--bahaya); }
+.pekan { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 16px; text-align: center; font-size: 13px; color: var(--redup); }
+.pekan span { display: grid; place-items: center; height: 38px; margin-bottom: 4px; border-radius: 12px; background: var(--kartu-2); font-weight: 700; }
+.pekan .penuh { background: var(--lime-2); color: var(--tinta); }
+.pekan .sebagian { background: var(--awas-bg); color: var(--awas); }
+.pekan .masalah { background: var(--bahaya-bg); color: var(--bahaya); }
+.tunggal .rincian { padding: 0; border: 0; }
+.tunggal .rincian-kepala { display: none; }
 .chip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .chip button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 99px; background: var(--kartu); font-size: 14px; font-weight: 600; }
 .chip button[aria-pressed="true"] { background: var(--lime-2); color: var(--tinta); }

@@ -3,6 +3,7 @@
 
   const JENIS_PERAWATAN = ['Oli mesin', 'Filter oli', 'Oli gardan', 'Oli matic', 'Oli transmisi', 'Filter solar', 'Filter bensin',
     'Filter udara', 'Filter AC', 'Minyak rem', 'Kampas rem depan', 'Kampas rem belakang', 'Coolant', 'Van belt', 'Aki', 'Ban', 'Busi', 'Tune up EGR', 'Rantai & gir'];
+  const JENIS_BBM = ['Bio Solar', 'BP Diesel', 'Shell Diesel', 'Dexlite', 'Pertamina Dex', 'Pertalite', 'Pertamax'];
   const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const LABEL_STATUS = { lewat: 'Lewat', segera: 'Segera', aman: 'Aman' };
 
@@ -16,7 +17,7 @@
   const state = {
     data: null, token: ingatan.baca('token') || '', halaman: 'beranda', kendaraanId: ingatan.baca('kendaraan') || '',
     riwayat: { cari: '', kendaraan: '', tahun: '', tipe: '' }, cariPart: '', cariTools: '', saringTools: 'semua',
-    grafik: null, alatMenunggu: 0
+    grafik: null, alatMenunggu: 0, tabJadwal: 'berkala'
   };
 
   /* ---------- Pembantu ---------- */
@@ -24,6 +25,9 @@
   const ribuan = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const rupiah = (n) => 'Rp' + ribuan(n);
   const angkaDari = (t) => { const s = String(t).replace(/\D/g, ''); return s === '' ? null : Number(s); };
+  /** Angka desimal gaya Indonesia: 30,5. Titik juga diterima saat mengetik. */
+  const desimalDari = (t) => { const s = String(t).trim().replace(',', '.'); return /^\d+(\.\d*)?$/.test(s) ? Number(s) : null; };
+  const desimal = (n, maks = 2) => n.toLocaleString('id-ID', { maximumFractionDigits: maks });
   const tglTeks = (t) => { if (!t) return ''; const [y, m, d] = t.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
   const isoLokal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const hariIni = () => isoLokal(new Date());
@@ -73,8 +77,11 @@
     try { return await kerja(); } finally { $('proses').hidden = true; }
   }
 
+  /** Data tersimpan di HP bisa berasal dari versi lama yang belum punya bagian ini. */
+  const lengkapi = (data) => ({ ...data, bbm: data.bbm || [], harian: data.harian || [], cek: data.cek || [] });
+
   function terapkan(data) {
-    state.data = data;
+    state.data = lengkapi(data);
     if (!data.kendaraan.some((k) => k.id === state.kendaraanId)) state.kendaraanId = data.kendaraan[0] ? data.kendaraan[0].id : '';
     ingatan.simpan('data', JSON.stringify(data));
     document.querySelectorAll('[data-nama-app]').forEach((el) => { el.textContent = data.config.APP_NAME; });
@@ -87,7 +94,7 @@
   async function muat() {
     try {
       const r = await server('ambilData');
-      if (!$('dialog').classList.contains('show')) terapkan(r.data); else state.data = r.data;
+      if (!$('dialog').classList.contains('show')) terapkan(r.data); else state.data = lengkapi(r.data);
     } catch (e) {
       if (!state.token) return;
       if (state.data) pesan('Menampilkan data terakhir di perangkat ini. ' + e.message, true);
@@ -117,12 +124,13 @@
   let abaikanKembali = false;
   window.addEventListener('popstate', (e) => {
     if (abaikanKembali) { abaikanKembali = false; return; }
-    const dialogTerbuka = $('dialog').classList.contains('show');
+    const dialogTerbuka = dialog.terbuka;
     if (!$('konfirmasi').hidden) {
       history.pushState({ halaman: state.halaman, dialog: dialogTerbuka }, '');
       $('konfirmasiBatal').click();
     } else if (dialogTerbuka) {
       if (dialog.berubah) history.pushState({ halaman: state.halaman, dialog: true }, '');
+      dialog.tutupNanti = !dialog.tampil;
       dialog.kotak.hide();
     } else tampilkan((e.state && e.state.halaman) || 'beranda');
   });
@@ -133,7 +141,7 @@
       return;
     }
     if (state.grafik) { state.grafik.destroy(); state.grafik = null; }
-    ({ beranda, riwayat, jadwal, part, tools, pengaturan })[state.halaman]();
+    ({ beranda, riwayat, jadwal, bbm, part, tools, pengaturan })[state.halaman]();
   }
 
   const kepala = (judul, tombol = '', isi = '') => `
@@ -154,7 +162,7 @@
   const targetTeks = (j) => [j.kmBerikut ? 'KM ' + ribuan(j.kmBerikut) : '', tglTeks(j.tglBerikut)].filter(Boolean).join(' atau ');
 
   const itemJadwal = (j) => `
-    <button type="button" class="item" data-aksi="ubahKunjungan" data-id="${aman(j.kunjunganId)}">
+    <button type="button" class="item" data-aksi="ubahRincian" data-id="${aman(j.id)}">
       <i class="bi ${j.status === 'aman' ? 'bi-check2' : 'bi-exclamation-lg'} ${j.status}"></i>
       <span class="item-teks"><b>${aman(j.nama)}</b><span>${sisaTeks(j)}</span><span>Ganti di ${targetTeks(j)}</span></span>
       <span class="lencana ${j.status}">${LABEL_STATUS[j.status]}</span>
@@ -184,17 +192,18 @@
         ${pilihKendaraan(k)}
         <div class="km-besar angka">${k.kmTerakhir === null ? 'Belum ada' : ribuan(k.kmTerakhir)} <small>KM</small></div>
         <div class="ket">${umurKm === null ? 'Isi KM agar jadwal bisa dihitung' : umurKm <= 0 ? 'Diperbarui hari ini' : `Diperbarui ${ribuan(umurKm)} hari lalu`}</div>
+        <button type="button" class="konsumsi" data-aksi="buka" data-ke="bbm"><i class="bi bi-fuel-pump"></i><span>Konsumsi BBM</span><b class="angka">${konsumsiDepan(k.id)}</b></button>
       </div>
       <div class="aksi-cepat">
         <button type="button" data-aksi="km"><i class="bi bi-speedometer2"></i>Isi KM</button>
-        <button type="button" data-aksi="buka" data-ke="jadwal"><i class="bi bi-calendar-check"></i>Jadwal</button>
-        <button type="button" data-aksi="riwayatKendaraan"><i class="bi bi-receipt"></i>Riwayat</button>
+        <button type="button" data-aksi="bukaBerkala"><i class="bi bi-calendar-check"></i>Jadwal</button>
+        <button type="button" data-aksi="buka" data-ke="bbm"><i class="bi bi-fuel-pump"></i>BBM</button>
         <button type="button" data-aksi="kendaraan"><i class="bi bi-plus-lg"></i>Kendaraan</button>
       </div></div>`) + `
       <div class="badan dua-kolom">
         <div>
-          <div class="bagian-kepala"><h2>${mendesak.length ? 'Perlu perhatian' : 'Jadwal berikutnya'}</h2><button type="button" class="tautan" data-aksi="buka" data-ke="jadwal">Lihat semua</button></div>
-          <div class="daftar">${tampil.map(itemJadwal).join('') || kosong('bi-calendar-check', 'Belum ada jadwal. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}</div>
+          <div class="bagian-kepala"><h2>${mendesak.length ? 'Perlu perhatian' : 'Jadwal berikutnya'}</h2><button type="button" class="tautan" data-aksi="bukaBerkala">Lihat semua</button></div>
+          <div class="daftar">${ringkasHarian(k)}${tampil.map(itemJadwal).join('') || kosong('bi-calendar-check', 'Belum ada jadwal. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}</div>
         </div>
         <div>
           <div class="bagian-kepala"><h2>Biaya 12 bulan terakhir</h2></div>
@@ -300,10 +309,176 @@
   /* ---------- Jadwal ---------- */
   function jadwal() {
     const k = kendaraanAktif();
+    const harian = state.tabJadwal === 'harian';
     const daftar = k ? state.data.jadwal.filter((j) => j.kendaraanId === k.id) : [];
-    $('jadwal').innerHTML = kepala('Jadwal penggantian', tombolIkon('km', 'bi-speedometer2', 'Isi KM'), k ? pilihKendaraan(k) : '') + `
-      <div class="badan">${daftar.length ? `<div class="daftar">${daftar.map(itemJadwal).join('')}</div>` : kosong('bi-calendar-check', 'Belum ada jadwal untuk kendaraan ini. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}</div>`;
+    $('jadwal').innerHTML = kepala('Perawatan', k ? (harian ? tombolIkon('formHarian', 'bi-plus-lg', 'Tambah cek harian') : tombolIkon('km', 'bi-speedometer2', 'Isi KM')) : '', k ? pilihKendaraan(k) : '') + `
+      <div class="badan">
+        <div class="chip">${[['berkala', 'Berkala'], ['harian', 'Harian']].map(([v, t]) => `<button type="button" data-aksi="tabJadwal" data-nilai="${v}" aria-pressed="${state.tabJadwal === v}">${t}</button>`).join('')}</div>
+        ${harian && k ? '<div id="isiHarian" style="display:grid;gap:26px"></div>' : daftar.length ? `<div class="daftar">${daftar.map(itemJadwal).join('')}</div>` : kosong('bi-calendar-check', 'Belum ada jadwal untuk kendaraan ini. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}
+      </div>`;
+    if (harian && k) isiHarian(k);
   }
+
+  /* ---------- Perawatan harian ---------- */
+  // Hasil yang belum sampai ke server. Selalu ditampilkan di atas data server agar centang tidak berkedip.
+  const cekLokal = new Map();
+  let jedaCek = null;
+
+  const hasilCek = (itemId, tanggal) => cekLokal.get(tanggal + '|' + itemId) || state.data.cek.find((c) => c.itemId === itemId && c.tanggal === tanggal) || { hasil: '', catatan: '' };
+
+  function hitungHarian(k, tanggal) {
+    const daftar = state.data.harian.filter((h) => h.kendaraanId === k.id).map((h) => ({ ...h, cek: hasilCek(h.id, tanggal) }));
+    return { daftar, sudah: daftar.filter((h) => h.cek.hasil).length, masalah: daftar.filter((h) => h.cek.hasil === 'Masalah').length };
+  }
+
+  function ringkasHarian(k) {
+    const { daftar, sudah, masalah } = hitungHarian(k, hariIni());
+    if (!daftar.length) return '';
+    const [kelas, label] = masalah ? ['lewat', 'Masalah'] : sudah === daftar.length ? ['aman', 'Selesai'] : ['segera', 'Belum'];
+    return `<button type="button" class="item" data-aksi="bukaHarian"><i class="bi bi-clipboard-check ${kelas}"></i>
+      <span class="item-teks"><b>Cek harian</b><span>${sudah} dari ${daftar.length} sudah dicek${masalah ? `, ${masalah} bermasalah` : ''}</span></span><span class="lencana ${kelas}">${label}</span></button>`;
+  }
+
+  function isiHarian(k) {
+    const { daftar, sudah, masalah } = hitungHarian(k, hariIni());
+    if (!daftar.length) {
+      $('isiHarian').innerHTML = kosong('bi-clipboard-check', 'Buat daftar cek harian untuk kendaraan ini, seperti oli, air radiator, dan ban. Isinya bisa diubah kapan saja.', 'buatHarian', 'Buat daftar harian');
+      return;
+    }
+    const pekan = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { d, ...hitungHarian(k, isoLokal(d)) }; });
+    $('isiHarian').innerHTML = `
+      <div class="panel">
+        <div class="nilai angka">${sudah} dari ${daftar.length}</div>
+        <div class="redup">sudah dicek hari ini${masalah ? `, ${masalah} bermasalah` : ''}</div>
+        <div class="pekan">${pekan.map((h) => `<div><span class="${h.masalah ? 'masalah' : h.sudah === daftar.length ? 'penuh' : h.sudah ? 'sebagian' : ''}" title="${h.sudah} dari ${daftar.length} dicek">${h.sudah}</span>${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][h.d.getDay()]}</div>`).join('')}</div>
+        ${sudah < daftar.length ? `<button type="button" class="btn-utama" style="width:100%;margin-top:16px" data-aksi="semuaOk"><i class="bi bi-check-all"></i>${sudah ? 'Tandai sisanya OK' : 'Semua OK'}</button>` : ''}
+      </div>
+      <div class="daftar">${daftar.map((h) => `
+        <div class="item">
+          <button type="button" class="cek${h.cek.hasil === 'Masalah' ? ' masalah' : ''}" role="checkbox" aria-checked="${h.cek.hasil === 'Masalah' ? 'mixed' : h.cek.hasil === 'OK'}" aria-label="${aman(h.nama)} OK" data-aksi="tandaiCek" data-id="${aman(h.id)}"><i class="bi ${h.cek.hasil === 'Masalah' ? 'bi-exclamation-lg' : 'bi-check-lg'}"></i></button>
+          <span class="item-teks"><b>${aman(h.nama)}</b>${h.cek.hasil === 'Masalah' ? `<span class="teks-masalah">${aman(h.cek.catatan || 'Bermasalah')}</span>` : h.cek.catatan ? `<span>${aman(h.cek.catatan)}</span>` : ''}</span>
+          ${tombolIkon('formHarian', 'bi-pencil', 'Catat masalah atau ubah ' + aman(h.nama), `data-id="${aman(h.id)}"`)}
+        </div>`).join('')}</div>`;
+  }
+
+  /** Beberapa ketukan dikumpulkan dulu, lalu dikirim sekali. */
+  function catatCek(perubahan) {
+    const tanggal = hariIni();
+    perubahan.forEach(([itemId, hasil, catatan = '']) => cekLokal.set(tanggal + '|' + itemId, { itemId, tanggal, hasil, catatan }));
+    if (state.halaman === 'jadwal') isiHarian(kendaraanAktif());
+    clearTimeout(jedaCek);
+    jedaCek = setTimeout(kirimCek, 900);
+  }
+
+  async function kirimCek() {
+    clearTimeout(jedaCek);
+    jedaCek = null;
+    const kiriman = [...cekLokal].filter(([, c]) => !c.dikirim);
+    if (!kiriman.length || !state.token) return;
+    kiriman.forEach(([, c]) => { c.dikirim = true; });
+    const lepas = () => kiriman.forEach(([kunci, c]) => { if (cekLokal.get(kunci) === c) cekLokal.delete(kunci); });
+    try {
+      const r = await server('simpanCek', { daftar: kiriman.map(([, c]) => ({ itemId: c.itemId, tanggal: c.tanggal, hasil: c.hasil, catatan: c.catatan })) });
+      lepas();
+      state.data.cek = r.data.cek;
+      ingatan.simpan('data', JSON.stringify(state.data));
+    } catch (e) {
+      lepas();
+      if (state.token) pesan('Cek harian belum tersimpan. ' + e.message, true);
+    }
+    if (state.data && state.halaman === 'jadwal' && state.tabJadwal === 'harian') isiHarian(kendaraanAktif());
+  }
+
+  function formHarian(id) {
+    const k = kendaraanAktif();
+    const lama = id ? state.data.harian.find((h) => h.id === id) : null;
+    const cek = lama ? hasilCek(id, hariIni()) : null;
+    bukaDialog({
+      judul: lama ? lama.nama : 'Tambah cek harian',
+      isi: (lama ? isianPilih('hasil', 'Hasil hari ini', [['', 'Belum dicek'], ['OK', 'OK'], ['Masalah', 'Ada masalah']], cek.hasil) + isian('catatan', 'Catatan hari ini', cek.catatan, 'maxlength="300" placeholder="Contoh: ban kiri depan kurang angin"') : '') +
+        isian('nama', 'Nama cek', lama ? lama.nama : '', 'maxlength="80" placeholder="Contoh: Air radiator" autocomplete="off"'),
+      kaki: kakiForm(lama ? 'hapusData' : ''),
+      simpan: () => {
+        bersihkanGalat($('dialogIsi'));
+        const nama = $('f_nama').value.trim();
+        if (!nama) galat($('f_nama'), 'Isi nama cek.');
+        if (!lolos($('dialogIsi'))) return;
+        if (lama) {
+          const hasil = $('f_hasil').value;
+          const catatan = hasil ? $('f_catatan').value.trim() : '';
+          if (hasil !== cek.hasil || catatan !== cek.catatan) catatCek([[id, hasil, catatan]]);
+          if (nama === lama.nama) { dialog.berubah = false; dialog.kotak.hide(); return; }
+        }
+        kirim('Menyimpan', 'simpanData', 'Harian', { id: lama ? id : '', kendaraanId: k.id, nama });
+      }
+    });
+    dialog.hapus = lama ? { nama: 'Harian', id, judul: lama.nama } : null;
+  }
+
+  /* ---------- BBM metode full to full ---------- */
+  /**
+   * Menggabungkan baris per pengisian, urut dari odometer terkecil.
+   * Konsumsi = jarak antara dua pengisian penuh dibagi semua liter yang masuk setelah pengisian penuh sebelumnya.
+   */
+  function daftarPengisian(kendaraanId) {
+    const grup = new Map();
+    state.data.bbm.filter((b) => b.kendaraanId === kendaraanId).forEach((b) => {
+      if (!grup.has(b.pengisianId)) grup.set(b.pengisianId, { ...b, items: [], liter: 0, biaya: 0, hasil: null });
+      const g = grup.get(b.pengisianId);
+      g.items.push(b);
+      g.liter += b.liter || 0;
+      g.biaya += b.biaya || 0;
+    });
+    const urut = [...grup.values()].sort((a, b) => a.odometer - b.odometer);
+    let awal = null;
+    let liter = 0;
+    let biaya = 0;
+    urut.forEach((p) => {
+      liter += p.liter;
+      biaya += p.biaya;
+      if (p.penuh === 'Tidak') return;
+      if (awal && p.odometer > awal.odometer && liter > 0) p.hasil = { awal, jarak: p.odometer - awal.odometer, liter, biaya };
+      awal = p;
+      liter = 0;
+      biaya = 0;
+    });
+    return urut;
+  }
+
+  const konsumsiTeks = ({ jarak, liter }) => `${desimal(jarak / liter, 1)} km/L`;
+
+  function konsumsiDepan(kendaraanId) {
+    const terakhir = daftarPengisian(kendaraanId).filter((p) => p.hasil).pop();
+    return terakhir ? konsumsiTeks(terakhir.hasil) : 'Belum ada';
+  }
+
+  function bbm() {
+    const k = kendaraanAktif();
+    if (!k) { $('bbm').innerHTML = kepala('BBM') + `<div class="badan">${kosong('bi-car-front', 'Tambahkan kendaraan dulu untuk mencatat BBM.', 'kendaraan', 'Tambah kendaraan')}</div>`; return; }
+    const daftar = daftarPengisian(k.id);
+    const hasil = daftar.filter((p) => p.hasil).map((p) => p.hasil);
+    const akhir = hasil[hasil.length - 1];
+    const total = hasil.reduce((t, h) => ({ jarak: t.jarak + h.jarak, liter: t.liter + h.liter }), { jarak: 0, liter: 0 });
+    $('bbm').innerHTML = kepala('Konsumsi BBM', tombolIkon('formBbm', 'bi-plus-lg', 'Catat isi BBM'), pilihKendaraan(k)) + `
+      <div class="badan">
+        ${daftar.length ? `<div class="panel">${akhir ? `
+          <div class="redup">Konsumsi terakhir</div>
+          <div class="nilai angka">${konsumsiTeks(akhir)}</div>
+          <div class="bagi redup"><span>${ribuan(akhir.jarak)} KM</span><span>${desimal(akhir.liter)} liter</span><span>${rupiah(akhir.biaya / akhir.jarak)} per KM</span></div>
+          ${hasil.length > 1 ? `<div class="ringkasan"><i class="bi bi-graph-up"></i><p>Rata-rata dari ${hasil.length} perhitungan: ${konsumsiTeks(total)}</p></div>` : ''}`
+      : '<p>Pengisian awal sudah tercatat. Konsumsi muncul setelah pengisian penuh berikutnya.</p>'}
+          <button type="button" class="btn-utama" style="width:100%;margin-top:16px" data-aksi="formBbm"><i class="bi bi-fuel-pump"></i>Catat isi BBM</button></div>
+        <div class="daftar" style="gap:14px">${[...daftar].reverse().map(kartuPengisian).join('')}</div>`
+      : kosong('bi-fuel-pump', 'Isi tangki sampai penuh, lalu catat odometer, liter, dan biayanya sebagai pengisian awal.', 'formBbm', 'Catat isi BBM')}
+      </div>`;
+  }
+
+  const kartuPengisian = (p) => `<article class="kunjungan">
+    <div class="kunjungan-kepala"><div><b>${tglTeks(p.tanggal)}</b><span class="redup">KM ${ribuan(p.odometer)} · ${desimal(p.liter)} liter${p.penuh === 'Tidak' ? ' · tidak penuh' : ''}</span></div><b class="angka">${rupiah(p.biaya)}</b></div>
+    <ul>${p.items.map((i) => `<li><div>${aman(i.jenis)}<small>${desimal(i.liter)} liter</small></div><span class="angka">${rupiah(i.biaya || 0)}</span></li>`).join('')}
+      ${p.hasil ? `<li><div>Konsumsi<small>KM ${ribuan(p.hasil.awal.odometer)} sampai ${ribuan(p.odometer)}</small></div><b class="angka">${konsumsiTeks(p.hasil)}</b></li>` : ''}
+      ${p.catatan ? `<li><div><small>${aman(p.catatan)}</small></div></li>` : ''}</ul>
+    <div class="kunjungan-kaki"><button type="button" class="tautan" data-aksi="formBbm" data-id="${aman(p.pengisianId)}">Ubah</button></div></article>`;
 
   /* ---------- Katalog part ---------- */
   const perKelompok = (daftar) => { const g = new Map(); daftar.forEach((d) => { if (!g.has(d.kelompok)) g.set(d.kelompok, []); g.get(d.kelompok).push(d); }); return [...g]; };
@@ -396,18 +571,23 @@
 
   /* ---------- Dialog dan form ---------- */
   const isian = (nama, label, nilai = '', atribut = '') => `<div class="isian"><label for="f_${nama}">${label}</label><input id="f_${nama}" name="${nama}" value="${aman(nilai)}" ${atribut}></div>`;
-  const dialog = { kotak: null, simpan: null, berubah: false };
+  const dialog = { kotak: null, simpan: null, berubah: false, terbuka: false, tampil: false, tutupNanti: false };
 
   function bukaDialog({ judul, isi, kaki, simpan }) {
     $('dialogJudul').textContent = judul;
     $('dialogIsi').innerHTML = isi;
+    $('dialogIsi').scrollTop = 0;
     $('dialogKaki').innerHTML = kaki;
     $('dialogKaki').hidden = !kaki;
     dialog.simpan = simpan || null;
     dialog.berubah = false;
     if (!(history.state && history.state.dialog)) history.pushState({ halaman: state.halaman, dialog: true }, '');
+    dialog.terbuka = true;
     dialog.kotak.show();
   }
+
+  /** Dipakai saat satu form berpindah ke form lain, supaya isian yang sudah diubah tidak hilang diam-diam. */
+  const bolehGanti = async () => !dialog.berubah || konfirmasi('Perubahan di form ini belum disimpan. Tetap lanjut?', 'Lanjut');
 
   const kakiForm = (hapus) => `<div class="baris-tombol" style="width:100%">${hapus ? `<button type="button" class="btn-bahaya" data-aksi="${hapus}">Hapus</button>` : ''}<button type="submit" class="btn-utama">Simpan</button></div>`;
 
@@ -494,7 +674,7 @@
     </div>`;
   }
 
-  function formService(kunjunganId) {
+  function formService(kunjunganId, contoh) {
     if (!state.data) return;
     if (!state.data.kendaraan.length) { formKendaraan(); return; }
     const lama = kunjunganId ? state.data.service.filter((s) => s.kunjunganId === kunjunganId) : [];
@@ -510,7 +690,7 @@
         </div>
         ${isian('bengkel', 'Bengkel', s.bengkel, 'list="daftarBengkel" maxlength="100" placeholder="Boleh dikosongkan" autocomplete="off"')}
         <h2 style="margin:6px 0 10px">Rincian part dan jasa</h2>
-        <div id="daftarRincian">${(lama.length ? lama : [{}]).map(barisRincian).join('')}</div>
+        <div id="daftarRincian">${(lama.length ? lama : [contoh || {}]).map(barisRincian).join('')}</div>
         <button type="button" class="btn-kedua" style="width:100%;margin-bottom:18px" data-aksi="tambahRincian"><i class="bi bi-plus-lg"></i>Tambah rincian</button>
         <div class="isian"><span class="label">Foto nota</span><div id="wadahNota"></div><input type="file" id="fileNota" accept="image/*" hidden></div>`,
       kaki: `<div class="total"><span>Total</span><b class="angka" id="totalService"></b></div>${kakiForm(lama.length ? 'hapusKunjungan' : '')}`,
@@ -520,7 +700,28 @@
     gambarNota();
   }
 
+  /** Mengubah satu kartu jadwal tanpa membuka rincian lain dari service yang sama. */
+  function formRincian(id) {
+    const s = state.data.service.find((x) => x.id === id);
+    if (!s) return;
+    bukaDialog({
+      judul: s.perawatan || s.rincian,
+      isi: `<p class="redup" style="margin-bottom:12px">Terakhir ${tglTeks(s.tanggal)}${s.km !== null ? ' di KM ' + ribuan(s.km) : ''}</p>
+        <button type="button" class="btn-kedua" style="width:100%;margin-bottom:16px" data-aksi="sudahDiganti" data-id="${aman(s.id)}"><i class="bi bi-arrow-repeat"></i>Sudah diganti, catat yang baru</button>
+        <input type="hidden" id="f_km" value="${s.km === null ? '' : s.km}"><input type="hidden" id="f_tanggal" value="${aman(s.tanggal)}">
+        <div class="tunggal">${barisRincian(s)}</div>
+        <button type="button" class="tautan" data-aksi="ubahKunjungan" data-id="${aman(s.kunjunganId)}">Buka semua rincian service ini</button>`,
+      kaki: kakiForm(),
+      simpan: () => {
+        bersihkanGalat($('dialogIsi'));
+        const it = bacaRincian($('dialogIsi').querySelector('.rincian'), s.km, s.tanggal);
+        if (lolos($('dialogIsi'))) kirim('Menyimpan perubahan', 'simpanRincian', { id: s.id, ...it });
+      }
+    });
+  }
+
   function segarkanRincian() {
+    if (!$('totalService')) return;
     const baris = [...document.querySelectorAll('#daftarRincian .rincian')];
     baris.forEach((b, i) => {
       b.querySelector('[data-nomor]').textContent = `Rincian ${i + 1}`;
@@ -562,30 +763,104 @@
     return kena ? kena[1] : '';
   }
 
+  /** Membaca satu kotak rincian dan menandai isian yang salah. */
+  function bacaRincian(b, km, tanggal) {
+    const el = (n) => b.querySelector(`[data-f="${n}"]`);
+    const it = {
+      rincian: el('rincian').value.trim(), nominal: angkaDari(el('nominal').value), tipe: el('tipe').value, perawatan: el('perawatan').value.trim(),
+      kmBerikut: angkaDari(el('kmBerikut').value), tglBerikut: el('tglBerikut').value, keterangan: el('keterangan').value.trim()
+    };
+    if (!it.rincian) galat(el('rincian'), 'Isi nama part atau jasa.');
+    if (it.nominal === null) galat(el('nominal'), 'Isi nominal, atau 0 jika gratis.');
+    if (it.kmBerikut !== null && km !== null && it.kmBerikut <= km) galat(el('kmBerikut'), 'Harus lebih besar dari KM saat service.');
+    if (it.tglBerikut && tanggal && it.tglBerikut <= tanggal) galat(el('tglBerikut'), 'Harus setelah tanggal service.');
+    return it;
+  }
+
   async function simpanService() {
     const wadah = $('dialogIsi');
     bersihkanGalat(wadah);
     const tanggal = $('f_tanggal').value;
     const km = angkaDari($('f_km').value);
     if (!tanggal) galat($('f_tanggal'), 'Isi tanggal service.');
-    const items = [...document.querySelectorAll('#daftarRincian .rincian')].map((b) => {
-      const el = (n) => b.querySelector(`[data-f="${n}"]`);
-      const it = {
-        rincian: el('rincian').value.trim(), nominal: angkaDari(el('nominal').value), tipe: el('tipe').value, perawatan: el('perawatan').value.trim(),
-        kmBerikut: angkaDari(el('kmBerikut').value), tglBerikut: el('tglBerikut').value, keterangan: el('keterangan').value.trim()
-      };
-      if (!it.rincian) galat(el('rincian'), 'Isi nama part atau jasa.');
-      if (it.nominal === null) galat(el('nominal'), 'Isi nominal, atau 0 jika gratis.');
-      if (it.kmBerikut !== null && km !== null && it.kmBerikut <= km) galat(el('kmBerikut'), 'Harus lebih besar dari KM saat service.');
-      if (it.tglBerikut && tanggal && it.tglBerikut <= tanggal) galat(el('tglBerikut'), 'Harus setelah tanggal service.');
-      return it;
-    });
+    const items = [...document.querySelectorAll('#daftarRincian .rincian')].map((b) => bacaRincian(b, km, tanggal));
     if (!lolos(wadah)) return;
     const kendaraanId = $('f_kendaraanId').value;
     const berhasil = await kirim('Menyimpan catatan', 'simpanKunjungan', {
       kunjunganId: form.kunjunganId, idBaru: form.idBaru, kendaraanId, tanggal, km, bengkel: $('f_bengkel').value.trim(), nota: form.nota, hapusNota: form.hapusNota, items
     });
     if (berhasil && kendaraanId !== state.kendaraanId) gantiKendaraan(kendaraanId);
+  }
+
+  /* Form isi BBM */
+  const isiBbm = { pengisianId: '', idBaru: '' };
+
+  function barisBbm(b = {}) {
+    const u = Math.random().toString(36).slice(2, 8);
+    return `<div class="rincian">
+      <div class="rincian-kepala"><span data-nomor></span><button type="button" class="tombol-ikon" data-aksi="hapusJenisBbm" aria-label="Hapus jenis BBM"><i class="bi bi-trash3"></i></button></div>
+      <div class="isian"><label for="jenis_${u}">Jenis BBM</label><input id="jenis_${u}" data-b="jenis" list="daftarBbm" maxlength="40" autocomplete="off" placeholder="Contoh: Bio Solar" value="${aman(b.jenis || '')}"></div>
+      <div class="dua">
+        <div class="isian"><label for="liter_${u}">Jumlah liter</label><input id="liter_${u}" data-b="liter" inputmode="decimal" autocomplete="off" placeholder="30,5" value="${b.liter ? String(b.liter).replace('.', ',') : ''}"></div>
+        <div class="isian"><label for="biaya_${u}">Biaya (Rp)</label><input id="biaya_${u}" data-b="biaya" data-angka inputmode="numeric" autocomplete="off" placeholder="0" value="${b.biaya || b.biaya === 0 ? ribuan(b.biaya) : ''}"></div>
+      </div></div>`;
+  }
+
+  function formBbm(id) {
+    const k = state.data && kendaraanAktif();
+    if (!k) { if (state.data) formKendaraan(); return; }
+    const daftar = daftarPengisian(k.id);
+    const lama = id ? daftar.find((p) => p.pengisianId === id) : null;
+    const terakhir = daftar[daftar.length - 1];
+    Object.assign(isiBbm, { pengisianId: lama ? id : '', idBaru: lama ? '' : crypto.randomUUID() });
+    // Jenis BBM terakhir ditawarkan lagi. Jenis yang liter dan biayanya kosong tidak ikut disimpan.
+    const items = lama ? lama.items : terakhir ? terakhir.items.map((i) => ({ jenis: i.jenis })) : [{}];
+    const jenis = [...new Set([...state.data.bbm.map((b) => b.jenis), ...JENIS_BBM])];
+    bukaDialog({
+      judul: lama ? 'Ubah isi BBM' : 'Catat isi BBM',
+      isi: `<p class="redup" style="margin-bottom:14px">${aman(k.nama)}${terakhir && !lama ? ` · terakhir di KM ${ribuan(terakhir.odometer)}` : ''}</p>
+        <div class="dua">${isian('tanggal', 'Tanggal', lama ? lama.tanggal : hariIni(), 'type="date"')}${isian('odometer', 'Odometer (KM)', lama ? ribuan(lama.odometer) : '', 'data-angka inputmode="numeric" autocomplete="off"')}</div>
+        <div id="daftarJenisBbm">${items.map(barisBbm).join('')}</div>
+        <button type="button" class="btn-kedua" style="width:100%;margin-bottom:18px" data-aksi="tambahJenisBbm"><i class="bi bi-plus-lg"></i>Tambah jenis BBM (campuran)</button>
+        ${isianPilih('penuh', 'Diisi sampai penuh?', [['Ya', 'Ya, penuh'], ['Tidak', 'Tidak penuh']], lama ? lama.penuh : 'Ya')}
+        ${isian('catatan', 'Catatan', lama ? lama.catatan : '', 'maxlength="300"')}
+        <datalist id="daftarBbm">${jenis.map((n) => `<option value="${aman(n)}">`).join('')}</datalist>`,
+      kaki: `<div class="total"><span class="angka" id="totalLiter"></span><b class="angka" id="totalBbm"></b></div>${kakiForm(lama ? 'hapusPengisian' : '')}`,
+      simpan: () => simpanBbm(k.id)
+    });
+    segarkanBbm();
+  }
+
+  function segarkanBbm() {
+    const baris = [...document.querySelectorAll('#daftarJenisBbm .rincian')];
+    const ambil = (b, n) => b.querySelector(`[data-b="${n}"]`).value;
+    baris.forEach((b, i) => {
+      b.querySelector('[data-nomor]').textContent = baris.length > 1 ? `BBM ${i + 1}` : 'BBM';
+      b.querySelector('[data-aksi="hapusJenisBbm"]').hidden = baris.length === 1;
+    });
+    $('totalLiter').textContent = `Total ${desimal(baris.reduce((t, b) => t + (desimalDari(ambil(b, 'liter')) || 0), 0))} liter`;
+    $('totalBbm').textContent = rupiah(baris.reduce((t, b) => t + (angkaDari(ambil(b, 'biaya')) || 0), 0));
+  }
+
+  function simpanBbm(kendaraanId) {
+    const wadah = $('dialogIsi');
+    bersihkanGalat(wadah);
+    const odometer = angkaDari($('f_odometer').value);
+    if (!$('f_tanggal').value) galat($('f_tanggal'), 'Isi tanggal pengisian.');
+    if (!odometer) galat($('f_odometer'), 'Isi odometer saat mengisi BBM.');
+    const baris = [...document.querySelectorAll('#daftarJenisBbm .rincian')].map((b) => Object.fromEntries(['jenis', 'liter', 'biaya'].map((n) => [n, b.querySelector(`[data-b="${n}"]`)])));
+    const terisi = baris.filter((b) => b.liter.value.trim() || b.biaya.value.trim());
+    const items = (terisi.length ? terisi : baris.slice(0, 1)).map((b) => {
+      const it = { jenis: b.jenis.value.trim(), liter: desimalDari(b.liter.value), biaya: angkaDari(b.biaya.value) };
+      if (!it.jenis) galat(b.jenis, 'Isi jenis BBM.');
+      if (!it.liter || it.liter >= 1000) galat(b.liter, 'Isi liter, contoh 30,5.');
+      if (it.biaya === null) galat(b.biaya, 'Isi biayanya.');
+      return it;
+    });
+    if (!lolos(wadah)) return;
+    kirim('Menyimpan BBM', 'simpanPengisian', {
+      pengisianId: isiBbm.pengisianId, idBaru: isiBbm.idBaru, kendaraanId, tanggal: $('f_tanggal').value, odometer, penuh: $('f_penuh').value, catatan: $('f_catatan').value.trim(), items
+    });
   }
 
   function gantiKendaraan(id) {
@@ -676,12 +951,12 @@
   function formGantiPin() {
     bukaDialog({
       judul: 'Ganti PIN',
-      isi: isianPin('pinLama', 'PIN sekarang', 'current-password') + isianPin('pinBaru', 'PIN baru (6 sampai 12 angka)', 'new-password') + isianPin('pinUlang', 'Ulangi PIN baru', 'new-password'),
+      isi: isianPin('pinLama', 'PIN sekarang', 'current-password') + isianPin('pinBaru', 'PIN baru (4 sampai 12 angka)', 'new-password') + isianPin('pinUlang', 'Ulangi PIN baru', 'new-password'),
       kaki: kakiForm(),
       simpan: async () => {
         bersihkanGalat($('dialogIsi'));
         if (!$('f_pinLama').value) galat($('f_pinLama'), 'Isi PIN sekarang.');
-        if (!/^\d{6,12}$/.test($('f_pinBaru').value)) galat($('f_pinBaru'), 'Isi 6 sampai 12 angka.');
+        if (!/^\d{4,12}$/.test($('f_pinBaru').value)) galat($('f_pinBaru'), 'Isi 4 sampai 12 angka.');
         else if ($('f_pinBaru').value !== $('f_pinUlang').value) galat($('f_pinUlang'), 'Belum sama dengan PIN baru.');
         if (!lolos($('dialogIsi'))) return;
         try {
@@ -698,6 +973,7 @@
   function mintaPin() {
     state.token = '';
     state.data = null;
+    cekLokal.clear();
     ingatan.hapus('token');
     ingatan.hapus('data');
     dialog.berubah = false;
@@ -719,7 +995,7 @@
     if (state.token) { bukaAplikasi(); return; }
     const info = $('infoMasuk');
     const pin = $('pin').value.trim();
-    if (!/^\d{6,12}$/.test(pin)) { info.textContent = 'Isi PIN Anda, minimal 6 angka.'; $('pin').focus(); return; }
+    if (!/^\d{4,12}$/.test(pin)) { info.textContent = 'Isi PIN Anda, minimal 4 angka.'; $('pin').focus(); return; }
     $('tombolMasuk').disabled = true;
     info.textContent = 'Memeriksa PIN...';
     try {
@@ -752,10 +1028,38 @@
     buka(el) { navigateTo(el.dataset.ke); },
     tema() { pasangTema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); gambar(); },
     catat() { formService(); },
-    ubahKunjungan(el) { formService(el.dataset.id); },
+    async ubahKunjungan(el) { if (await bolehGanti()) formService(el.dataset.id); },
+    ubahRincian(el) { formRincian(el.dataset.id); },
+    async sudahDiganti(el) {
+      if (!(await bolehGanti())) return;
+      const s = state.data.service.find((x) => x.id === el.dataset.id);
+      formService('', { rincian: s.rincian, perawatan: s.perawatan, tipe: s.tipe });
+    },
+    tabJadwal(el) { state.tabJadwal = el.dataset.nilai; jadwal(); },
+    bukaBerkala() { state.tabJadwal = 'berkala'; navigateTo('jadwal'); },
+    bukaHarian() { state.tabJadwal = 'harian'; navigateTo('jadwal'); },
+    async buatHarian() {
+      try { const r = await denganProses('Membuat daftar', () => server('buatHarian', kendaraanAktif().id)); terapkan(r.data); } catch (e) { pesan(e.message, true); }
+    },
+    tandaiCek(el) {
+      const { hasil } = hasilCek(el.dataset.id, hariIni());
+      // Catatan masalah tidak dihapus lewat satu ketukan, jadi formnya yang dibuka.
+      if (hasil === 'Masalah') formHarian(el.dataset.id);
+      else catatCek([[el.dataset.id, hasil ? '' : 'OK']]);
+    },
+    semuaOk() { catatCek(hitungHarian(kendaraanAktif(), hariIni()).daftar.filter((h) => !h.cek.hasil).map((h) => [h.id, 'OK'])); },
+    formHarian(el) { formHarian(el.dataset.id); },
     km() { formKm(); },
-    riwayatKendaraan() { state.riwayat = { cari: '', kendaraan: kendaraanAktif().id, tahun: '', tipe: '' }; navigateTo('riwayat'); },
     kendaraan(el) { formKendaraan(el.dataset.id); },
+    formBbm(el) { formBbm(el.dataset.id); },
+    tambahJenisBbm() {
+      $('daftarJenisBbm').insertAdjacentHTML('beforeend', barisBbm());
+      segarkanBbm();
+      $('daftarJenisBbm').lastElementChild.querySelector('input').focus();
+      dialog.berubah = true;
+    },
+    hapusJenisBbm(el) { el.closest('.rincian').remove(); segarkanBbm(); dialog.berubah = true; },
+    async hapusPengisian() { if (await konfirmasi('Hapus catatan isi BBM ini?')) kirim('Menghapus', 'hapusPengisian', isiBbm.pengisianId); },
     formPart(el) { formPart(el.dataset.id); },
     formTools(el) { formTools(el.dataset.id); },
     tandaiAlat(el) { tandaiAlat(el.dataset.id); },
@@ -821,6 +1125,7 @@
     if (el.closest('#dialogIsi')) dialog.berubah = true;
     if (el.classList.contains('salah')) bersihkanGalat(el.closest('.isian'));
     if (el.dataset.f === 'nominal') segarkanRincian();
+    if (el.dataset.b) segarkanBbm();
     if (el.dataset.cari === 'riwayat') { state.riwayat.cari = el.value; hasilRiwayat(); }
     if (el.dataset.cari === 'part') { state.cariPart = el.value; hasilPart(); }
     if (el.dataset.cari === 'tools') { state.cariTools = el.value; hasilTools(); }
@@ -860,7 +1165,16 @@
     konfirmasi('Isian belum disimpan. Tutup saja?', 'Tutup').then((ya) => { if (ya) { dialog.berubah = false; dialog.kotak.hide(); } });
   });
 
+  // Bootstrap mengabaikan hide() selama animasi buka, jadi tombol Kembali yang ditekan cepat dijalankan setelahnya.
+  $('dialog').addEventListener('shown.bs.modal', () => {
+    dialog.tampil = true;
+    if (dialog.tutupNanti) { dialog.tutupNanti = false; dialog.kotak.hide(); }
+  });
+
   $('dialog').addEventListener('hidden.bs.modal', () => {
+    dialog.terbuka = false;
+    dialog.tampil = false;
+    dialog.tutupNanti = false;
     if (history.state && history.state.dialog) { abaikanKembali = true; history.back(); }
   });
 
@@ -876,6 +1190,7 @@
   // Data diperbarui saat aplikasi dibuka lagi dari latar belakang.
   let terakhirMuat = Date.now();
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') kirimCek();
     if (document.visibilityState !== 'visible' || !state.token || Date.now() - terakhirMuat < 5 * 60000) return;
     if ($('dialog').classList.contains('show') || state.alatMenunggu) return;
     terakhirMuat = Date.now();
