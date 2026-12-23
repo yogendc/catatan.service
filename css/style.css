@@ -1,0 +1,12 @@
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #0b1403; color: #f3fae0; font: 400 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; }
+.atas { flex: 1; min-height: 200px; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, #dff27a, #c3dc3c); border-radius: 0 0 44px 44px; }
+.atas svg { width: min(72vw, 360px); }
+main { width: 100%; max-width: 460px; margin: 0 auto; padding: 32px 24px 40px; }
+h1 { margin: 0; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; }
+p { margin: 10px 0 28px; color: #a9b98d; }
+.masuk { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 16px; background: linear-gradient(160deg, #dff27a, #c3dc3c); color: #10190a; font-weight: 700; text-decoration: none; }
+.masuk:hover { filter: brightness(1.06); }
+.masuk:focus-visible { outline: 3px solid #f3fae0; outline-offset: 3px; }
+.info { margin: 14px 0 0; }
+.info:empty { display: none; }
