@@ -301,9 +301,57 @@
           <ul>${items.map((i) => `<li><div>${aman(i.rincian)}${i.kmBerikut || i.tglBerikut ? `<small class="ganti">Ganti di ${targetTeks(i)}</small>` : ''}${i.keterangan ? `<small>${aman(i.keterangan)}</small>` : ''}</div><span class="angka">${rupiah(i.nominal || 0)}</span></li>`).join('')}</ul>
           <div class="kunjungan-kaki">
             <button type="button" class="tautan" data-aksi="ubahKunjungan" data-id="${aman(s.kunjunganId)}">Ubah</button>
+            <button type="button" class="tautan" data-aksi="cetakKunjungan" data-id="${aman(s.kunjunganId)}"><i class="bi bi-printer"></i> Cetak</button>
             ${s.notaId ? `<button type="button" class="tautan" data-aksi="lihatNota" data-id="${aman(s.notaId)}">Foto nota</button>` : ''}
           </div></article>`;
       }).join('')}</div>`;
+  }
+
+  /** Kartu gantungan seukuran struk. Selalu memuat semua rincian, walau Riwayat sedang disaring. */
+  function kartuCetak(items, ringkas) {
+    const s = items[0];
+    const k = state.data.kendaraan.find((x) => x.id === s.kendaraanId) || { nama: 'Kendaraan dihapus' };
+    const data = [['Tanggal', tglTeks(s.tanggal)], ['KM', s.km === null ? '' : ribuan(s.km)], ['Bengkel', s.bengkel]].filter(([, nilai]) => nilai);
+    const ganti = new Map();
+    items.filter((i) => i.kmBerikut || i.tglBerikut).sort((x, y) => (x.kmBerikut || Infinity) - (y.kmBerikut || Infinity) || x.tglBerikut.localeCompare(y.tglBerikut))
+      .forEach((i) => ganti.set(targetTeks(i), [...(ganti.get(targetTeks(i)) || []), i.perawatan || i.rincian]));
+    return `<div class="lubang"></div>
+      <h1>${aman(k.nama)}</h1>${k.plat ? `<p class="plat">${aman(k.plat)}</p>` : ''}
+      <dl>${data.map(([label, nilai]) => `<div><dt>${label}</dt><dd>${aman(nilai)}</dd></div>`).join('')}</dl>
+      ${ganti.size ? `<h2>Ganti lagi</h2>${[...ganti].map(([target, nama]) => `<div class="ganti-lagi"><b>${target}</b><span>${aman(nama.join(', '))}</span></div>`).join('')}` : ''}
+      ${ringkas ? '' : `<h2>Yang dikerjakan</h2><ul>${items.map((i) => `<li><span>${aman(i.rincian)}${i.keterangan ? `<small>${aman(i.keterangan)}</small>` : ''}</span><span>${ribuan(i.nominal || 0)}</span></li>`).join('')}</ul>
+      <div class="jumlah"><span>Total</span><span>${rupiah(jumlah(items))}</span></div>`}`;
+  }
+
+  function formCetak(kunjunganId) {
+    const items = state.data.service.filter((s) => s.kunjunganId === kunjunganId);
+    const adaGanti = items.some((i) => i.kmBerikut || i.tglBerikut);
+    bukaDialog({
+      judul: 'Cetak kartu',
+      isi: '<div data-tanpa-simpan>' + isianPilih('lebar', 'Lebar kertas struk', [['58', '58 mm'], ['80', '80 mm']], ingatan.baca('lebarStruk') || '58') +
+        (adaGanti ? isianPilih('isiKartu', 'Isi kartu', [['lengkap', 'Lengkap dengan part dan biaya'], ['ringkas', 'Jadwal ganti saja']], ingatan.baca('isiKartu') || 'lengkap') : '') + '</div>',
+      kaki: '<button type="submit" class="btn-utama" style="width:100%"><i class="bi bi-printer"></i>Cetak</button>',
+      simpan: () => {
+        const lebar = $('f_lebar').value;
+        ingatan.simpan('lebarStruk', lebar);
+        if (adaGanti) ingatan.simpan('isiKartu', $('f_isiKartu').value);
+        dialog.kotak.hide();
+        cetak(items, lebar, adaGanti && $('f_isiKartu').value === 'ringkas');
+      }
+    });
+  }
+
+  function cetak(items, lebar, ringkas) {
+    const kartu = $('cetak');
+    kartu.className = 'struk' + lebar;
+    kartu.innerHTML = kartuCetak(items, ringkas);
+    // Tinggi halaman mengikuti isi kartu, supaya struk tidak terpotong atau menyisakan kertas kosong.
+    const tinggi = Math.ceil(kartu.offsetHeight * 25.4 / 96) + 2;
+    $('ukuranCetak').textContent = `@page { size: ${lebar}mm ${tinggi}mm; margin: 0; }`;
+    const judulLama = document.title;
+    document.title = 'Kartu service ' + items[0].tanggal; // menjadi nama file saat disimpan sebagai PDF
+    window.addEventListener('afterprint', () => { document.title = judulLama; }, { once: true });
+    window.print();
   }
 
   /* ---------- Jadwal ---------- */
@@ -1029,6 +1077,10 @@
     tema() { pasangTema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); gambar(); },
     catat() { formService(); },
     async ubahKunjungan(el) { if (await bolehGanti()) formService(el.dataset.id); },
+    cetakKunjungan(el) {
+      if (typeof window.print !== 'function') { pesan('Browser ini tidak bisa mencetak. Buka aplikasi lewat Chrome.', true); return; }
+      formCetak(el.dataset.id);
+    },
     ubahRincian(el) { formRincian(el.dataset.id); },
     async sudahDiganti(el) {
       if (!(await bolehGanti())) return;
@@ -1122,7 +1174,7 @@
       for (let i = 0; i < sisa && p > 0; p--) if (/\d/.test(el.value[p - 1])) i++;
       el.setSelectionRange(p, p);
     }
-    if (el.closest('#dialogIsi')) dialog.berubah = true;
+    if (el.closest('#dialogIsi') && !el.closest('[data-tanpa-simpan]')) dialog.berubah = true;
     if (el.classList.contains('salah')) bersihkanGalat(el.closest('.isian'));
     if (el.dataset.f === 'nominal') segarkanRincian();
     if (el.dataset.b) segarkanBbm();
