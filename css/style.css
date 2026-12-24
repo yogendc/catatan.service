@@ -253,24 +253,29 @@ input::placeholder { color: var(--redup); opacity: 1; }
 }
 
 /* Kartu gantungan seukuran struk. Hitam di atas putih agar terbaca di printer thermal. Di layar kartu disembunyikan, tapi tetap diukur tingginya. */
-#cetak { position: fixed; top: 0; left: -200mm; visibility: hidden; width: 58mm; padding: 3mm 5mm 4mm; font-size: 9pt; line-height: 1.35; color: #000; background: #fff; }
-#cetak.struk80 { width: 80mm; padding-inline: 4mm; font-size: 10.5pt; }
-#cetak .lubang { width: 7mm; height: 7mm; margin: 0 auto 4mm; border: 1px dashed #000; border-radius: 50%; }
-#cetak h1 { font-size: 1.5em; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
-#cetak .plat { font-size: 1.2em; font-weight: 700; text-align: center; }
-#cetak dl { margin: 2.5mm 0 0; padding: 1.5mm 0; border-block: 1px solid #000; }
-#cetak dl div, #cetak li, #cetak .jumlah { display: flex; justify-content: space-between; gap: 3mm; }
-#cetak dt { font-weight: 400; }
-#cetak dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
-#cetak h2 { margin: 3mm 0 1mm; font-size: 1em; font-weight: 800; }
-#cetak .ganti-lagi { margin-bottom: 1.5mm; break-inside: avoid; }
-#cetak .ganti-lagi b { display: block; font-size: 1.4em; font-weight: 800; line-height: 1.2; }
-#cetak ul { list-style: none; margin: 0; padding: 0; }
-#cetak li { padding: .6mm 0; break-inside: avoid; }
-#cetak li span:first-child { min-width: 0; overflow-wrap: anywhere; }
-#cetak li span:last-child { white-space: nowrap; }
-#cetak small { display: block; font-size: .9em; }
-#cetak .jumlah { margin-top: 1mm; padding-top: 1.5mm; border-top: 1px solid #000; font-size: 1.15em; font-weight: 800; }
+#cetak { position: fixed; top: 0; left: -200mm; visibility: hidden; }
+.struk { width: 58mm; padding: 3mm 5mm 4mm; font-size: 9pt; line-height: 1.35; color: #000; background: #fff; }
+.struk80 { width: 80mm; padding-inline: 4mm; font-size: 10.5pt; }
+.struk .lubang { width: 7mm; height: 7mm; margin: 0 auto 4mm; border: 1px dashed #000; border-radius: 50%; }
+.struk h1 { font-size: 1.5em; font-weight: 800; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.struk .plat { font-size: 1.2em; font-weight: 700; text-align: center; }
+.struk dl { margin: 2.5mm 0 0; padding: 1.5mm 0; border-block: 1px solid #000; }
+.struk dl div, .struk li, .struk .jumlah { display: flex; justify-content: space-between; gap: 3mm; }
+.struk dt { font-weight: 400; }
+.struk dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.struk h2 { margin: 3mm 0 1mm; font-size: 1em; font-weight: 800; }
+.struk .ganti-lagi { margin-bottom: 1.5mm; break-inside: avoid; }
+.struk .ganti-lagi b { display: block; font-size: 1.4em; font-weight: 800; line-height: 1.2; }
+.struk ul { list-style: none; margin: 0; padding: 0; }
+.struk li { padding: .6mm 0; break-inside: avoid; }
+.struk li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.struk li span:last-child { white-space: nowrap; }
+.struk small { display: block; font-size: .9em; }
+.struk .jumlah { margin-top: 1mm; padding-top: 1.5mm; border-top: 1px solid #000; font-size: 1.15em; font-weight: 800; }
+.pratinjau { margin-top: 8px; padding: 20px 0 16px; border-radius: 20px; background: var(--kartu-2); text-align: center; overflow: hidden; }
+#pratinjau { display: inline-block; text-align: left; border-radius: 4px; box-shadow: 0 6px 20px rgb(0 0 0 / .25); }
+#pratinjau.struk58 { zoom: 1.25; }
+.pratinjau p { margin-top: 12px; }
 @media print {
   html, body { height: auto; min-height: 0; margin: 0; padding: 0; overflow: visible; background: #fff !important; color-scheme: light !important; }
   body > * { display: none !important; }
