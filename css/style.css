@@ -89,9 +89,17 @@ button:disabled { opacity: .55; cursor: default; }
 .pilih-kendaraan i { font-size: 20px; }
 .pilih-kendaraan select { flex: 1; min-width: 0; min-height: 44px; padding: 0 28px 0 4px; border: 0; background: transparent; color: var(--tinta); font: inherit; font-weight: 600; text-overflow: ellipsis; }
 .pilih-kendaraan option { color: #16210a; background: #fff; }
-.km-besar { font-size: clamp(38px, 11vw, 54px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; }
+.km-besar { font-size: clamp(34px, 10vw, 48px); font-weight: 700; line-height: 1.1; letter-spacing: -.03em; }
 .km-besar small { font-size: .45em; font-weight: 600; letter-spacing: 0; }
 .kartu-km .ket { font-size: 14px; color: #3d4a1e; }
+.baris-km { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; }
+.surat-depan { display: grid; gap: 4px; }
+.surat-depan button { min-height: 44px; padding: 4px 9px; border-radius: 12px; background: #d8ec74; color: var(--tinta); text-align: left; line-height: 1.25; }
+.surat-depan span, .surat-depan b { display: block; white-space: nowrap; }
+.surat-depan span { font-size: 12px; font-weight: 500; }
+.surat-depan b { font-size: 14px; font-weight: 700; }
+.surat-depan .segera { background: #ffd873; }
+.surat-depan .lewat { background: #b3261e; color: #fff; }
 .konsumsi { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; margin-top: 14px; padding: 8px 14px; border-radius: 16px; background: #d8ec74; color: var(--tinta); font-size: 15px; font-weight: 600; text-align: left; }
 .konsumsi i { font-size: 18px; }
 .konsumsi span { flex: 1; }

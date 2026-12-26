@@ -6,7 +6,7 @@
   const JENIS_BBM = ['Bio Solar', 'BP Diesel', 'Shell Diesel', 'Dexlite', 'Pertamina Dex', 'Pertalite', 'Pertamax'];
   const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   // Naikkan VERSI bersama versi.json setiap ada pembaruan. VERSI_SERVER adalah versi Kode.gs terendah yang dibutuhkan.
-  const VERSI = '2.0';
+  const VERSI = '2.1';
   const TANGGAL_VERSI = '2026-12-26';
   const VERSI_SERVER = '2.0';
   const JENIS_SURAT = {
@@ -204,8 +204,10 @@
     $('beranda').innerHTML = kepala(state.data.config.APP_NAME, tombol, `
       <div class="kartu-km"><div>
         ${pilihKendaraan(k)}
-        <div class="km-besar angka">${k.kmTerakhir === null ? 'Belum ada' : ribuan(k.kmTerakhir)} <small>KM</small></div>
-        <div class="ket">${umurKm === null ? 'Isi KM agar jadwal bisa dihitung' : umurKm <= 0 ? 'Diperbarui hari ini' : `Diperbarui ${ribuan(umurKm)} hari lalu`}</div>
+        <div class="baris-km"><div>
+          <div class="km-besar angka">${k.kmTerakhir === null ? 'Belum ada' : ribuan(k.kmTerakhir)} <small>KM</small></div>
+          <div class="ket">${umurKm === null ? 'Isi KM agar jadwal bisa dihitung' : umurKm <= 0 ? 'Diperbarui hari ini' : `Diperbarui ${ribuan(umurKm)} hari lalu`}</div>
+        </div>${suratDepan(k)}</div>
         <button type="button" class="konsumsi" data-aksi="buka" data-ke="bbm"><i class="bi bi-fuel-pump"></i><span>Konsumsi BBM</span><b class="angka">${konsumsiDepan(k.id)}</b></button>
       </div>
       <div class="aksi-cepat">
@@ -407,6 +409,16 @@
     if (serverLama()) return '';
     if (!state.data.surat.length) return '<button type="button" class="item" data-aksi="bukaSurat"><i class="bi bi-person-vcard"></i><span class="item-teks"><b>Pajak, plat, dan SIM</b><span>Isi tanggalnya supaya diingatkan</span></span></button>';
     return state.data.surat.filter((s) => s.status !== 'aman').map((s) => itemSurat(s.jenis, s.kendaraanId, true)).join('');
+  }
+
+  /** Pajak kendaraan yang dipilih dan SIM yang sesuai jenisnya, ditampilkan di samping KM. */
+  function suratDepan(k) {
+    if (serverLama()) return '';
+    const kotak = (jenis, kendaraanId, label) => {
+      const s = state.data.surat.find((x) => x.jenis === jenis && x.kendaraanId === kendaraanId);
+      return `<button type="button" class="${s ? s.status : ''}" data-aksi="formSurat" data-jenis="${jenis}" data-kendaraan="${aman(kendaraanId)}" aria-label="${label}, ${s ? 'berlaku sampai ' + tglTeks(s.jatuhTempo) + ', ' + LABEL_STATUS[s.status] : 'belum diisi'}"><span>${label}</span><b>${s ? tglTeks(s.jatuhTempo) : 'Isi tanggal'}</b></button>`;
+    };
+    return `<div class="surat-depan">${kotak('PAJAK', k.id, 'Pajak')}${k.jenis === 'Motor' ? kotak('SIM_MOTOR', '', 'SIM motor') : kotak('SIM_MOBIL', '', 'SIM mobil')}</div>`;
   }
 
   function tambahTahun(tanggal, tahun) {
