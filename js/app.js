@@ -5,6 +5,16 @@
     'Filter udara', 'Filter AC', 'Minyak rem', 'Kampas rem depan', 'Kampas rem belakang', 'Coolant', 'Van belt', 'Aki', 'Ban', 'Busi', 'Tune up EGR', 'Rantai & gir'];
   const JENIS_BBM = ['Bio Solar', 'BP Diesel', 'Shell Diesel', 'Dexlite', 'Pertamina Dex', 'Pertalite', 'Pertamax'];
   const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  // Naikkan VERSI bersama versi.json setiap ada pembaruan. VERSI_SERVER adalah versi Kode.gs terendah yang dibutuhkan.
+  const VERSI = '2.0';
+  const TANGGAL_VERSI = '2026-12-26';
+  const VERSI_SERVER = '2.0';
+  const JENIS_SURAT = {
+    PAJAK: { nama: 'Pajak tahunan', ikon: 'bi-receipt', tahun: 1, selesai: 'Sudah dibayar, maju 1 tahun', petunjuk: 'Tanggalnya ada di STNK.' },
+    PLAT: { nama: 'Ganti plat nomor', ikon: 'bi-123', tahun: 5, selesai: 'Sudah diganti, maju 5 tahun', petunjuk: 'Bulan dan tahunnya tertulis di bawah plat nomor.' },
+    SIM_MOBIL: { nama: 'SIM mobil', ikon: 'bi-person-vcard', tahun: 5, selesai: 'Sudah diperpanjang, 5 tahun dari hari ini', petunjuk: 'Perpanjang sebelum tanggal ini. SIM yang lewat masa berlaku umumnya harus dibuat baru.' },
+    SIM_MOTOR: { nama: 'SIM motor', ikon: 'bi-person-vcard', tahun: 5, selesai: 'Sudah diperpanjang, 5 tahun dari hari ini', petunjuk: 'Perpanjang sebelum tanggal ini. SIM yang lewat masa berlaku umumnya harus dibuat baru.' }
+  };
   const LABEL_STATUS = { lewat: 'Lewat', segera: 'Segera', aman: 'Aman' };
 
   const $ = (id) => document.getElementById(id);
@@ -81,7 +91,7 @@
   }
 
   /** Data tersimpan di HP bisa berasal dari versi lama yang belum punya bagian ini. */
-  const lengkapi = (data) => ({ ...data, bbm: data.bbm || [], harian: data.harian || [], cek: data.cek || [] });
+  const lengkapi = (data) => ({ ...data, bbm: data.bbm || [], harian: data.harian || [], cek: data.cek || [], surat: data.surat || [] });
 
   function terapkan(data) {
     state.data = lengkapi(data);
@@ -189,6 +199,7 @@
     const tampil = mendesak.length ? mendesak : jadwalnya.slice(0, 3);
     const catatan = state.data.service.filter((s) => s.kendaraanId === k.id);
     const biaya = biayaBulanan(catatan);
+    const surat = suratBeranda();
 
     $('beranda').innerHTML = kepala(state.data.config.APP_NAME, tombol, `
       <div class="kartu-km"><div>
@@ -205,8 +216,8 @@
       </div></div>`) + `
       <div class="badan dua-kolom">
         <div>
-          <div class="bagian-kepala"><h2>${mendesak.length ? 'Perlu perhatian' : 'Jadwal berikutnya'}</h2><button type="button" class="tautan" data-aksi="bukaBerkala">Lihat semua</button></div>
-          <div class="daftar">${ringkasHarian(k)}${tampil.map(itemJadwal).join('') || kosong('bi-calendar-check', 'Belum ada jadwal. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}</div>
+          <div class="bagian-kepala"><h2>${mendesak.length || surat.includes('lencana') ? 'Perlu perhatian' : 'Jadwal berikutnya'}</h2><button type="button" class="tautan" data-aksi="bukaBerkala">Lihat semua</button></div>
+          <div class="daftar">${ringkasHarian(k)}${surat}${tampil.map(itemJadwal).join('') || kosong('bi-calendar-check', 'Belum ada jadwal. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}</div>
         </div>
         <div>
           <div class="bagian-kepala"><h2>Biaya 12 bulan terakhir</h2></div>
@@ -217,6 +228,7 @@
             <div class="ringkasan"><i class="bi bi-lightbulb"></i><p>${ringkasan(k, biaya, jadwalnya, umurKm)}</p></div>
           </div>
         </div>
+        <button type="button" class="versi" data-aksi="buka" data-ke="pengaturan">Versi ${VERSI}${serverLama() ? ' · server belum diperbarui' : ''}</button>
       </div>`;
     gambarGrafik(biaya);
   }
@@ -372,14 +384,79 @@
   }
 
   /* ---------- Jadwal ---------- */
+  /* ---------- Pajak, plat, dan SIM ---------- */
+  const serverLama = () => !(parseFloat(state.data.versi) >= parseFloat(VERSI_SERVER));
+
+  function itemSurat(jenis, kendaraanId, tampilkanMilik) {
+    const info = JENIS_SURAT[jenis];
+    const s = state.data.surat.find((x) => x.jenis === jenis && x.kendaraanId === kendaraanId);
+    const milik = tampilkanMilik && kendaraanId ? (state.data.kendaraan.find((k) => k.id === kendaraanId) || {}).nama : '';
+    return `<button type="button" class="item" data-aksi="formSurat" data-jenis="${jenis}" data-kendaraan="${aman(kendaraanId)}">
+      <i class="bi ${info.ikon} ${s && s.status !== 'aman' ? s.status : ''}"></i>
+      <span class="item-teks"><b>${info.nama}${milik ? ' · ' + aman(milik) : ''}</b>${s ? `<span>${sisaTeks({ sisaKm: null, sisaHari: s.sisaHari })}</span><span>Jatuh tempo ${tglTeks(s.jatuhTempo)}</span>${s.catatan ? `<span>${aman(s.catatan)}</span>` : ''}` : '<span>Ketuk untuk mengisi tanggal</span>'}</span>
+      ${s ? `<span class="lencana ${s.status}">${LABEL_STATUS[s.status]}</span>` : ''}</button>`;
+  }
+
+  const isiSurat = (k) => (serverLama() ? kosong('bi-cloud-slash', 'Fitur ini butuh Kode.gs versi ' + VERSI_SERVER + ' di Apps Script. Server Anda belum diperbarui.') : `
+    <div><div class="bagian-kepala"><h2>${aman(k.nama)}</h2></div><div class="daftar">${itemSurat('PAJAK', k.id)}${itemSurat('PLAT', k.id)}</div></div>
+    <div><div class="bagian-kepala"><h2>SIM</h2></div><div class="daftar">${itemSurat('SIM_MOBIL', '')}${itemSurat('SIM_MOTOR', '')}</div></div>
+    <p class="redup">Status menjadi Segera 30 hari sebelum jatuh tempo, dan pengingat dikirim lewat email.</p>`);
+
+  /** Di Beranda, surat semua kendaraan ditampilkan supaya pajak kendaraan yang sedang tidak dipilih tidak terlewat. */
+  function suratBeranda() {
+    if (serverLama()) return '';
+    if (!state.data.surat.length) return '<button type="button" class="item" data-aksi="bukaSurat"><i class="bi bi-person-vcard"></i><span class="item-teks"><b>Pajak, plat, dan SIM</b><span>Isi tanggalnya supaya diingatkan</span></span></button>';
+    return state.data.surat.filter((s) => s.status !== 'aman').map((s) => itemSurat(s.jenis, s.kendaraanId, true)).join('');
+  }
+
+  function tambahTahun(tanggal, tahun) {
+    const [y, m, d] = tanggal.split('-').map(Number);
+    const akhirBulan = new Date(y + tahun, m, 0).getDate();
+    return isoLokal(new Date(y + tahun, m - 1, Math.min(d, akhirBulan)));
+  }
+
+  function formSurat(jenis, kendaraanId) {
+    const info = JENIS_SURAT[jenis];
+    const lama = state.data.surat.find((x) => x.jenis === jenis && x.kendaraanId === kendaraanId);
+    const milik = state.data.kendaraan.find((k) => k.id === kendaraanId);
+    bukaDialog({
+      judul: info.nama + (milik ? ' ' + milik.nama : ''),
+      isi: isian('jatuhTempo', 'Berlaku sampai', lama ? lama.jatuhTempo : '', 'type="date"') + `<p class="redup" id="petunjukSurat" role="status" style="margin-bottom:16px">${info.petunjuk}</p>` +
+        (lama ? `<button type="button" class="btn-kedua" style="width:100%;margin-bottom:16px" data-aksi="perpanjangSurat" data-jenis="${jenis}" data-tanggal="${aman(lama.jatuhTempo)}"><i class="bi bi-arrow-repeat"></i>${info.selesai}</button>` : '') +
+        isian('catatan', 'Catatan', lama ? lama.catatan : '', 'maxlength="300" placeholder="Boleh dikosongkan"'),
+      kaki: kakiForm(lama ? 'hapusSurat' : ''),
+      simpan: () => {
+        bersihkanGalat($('dialogIsi'));
+        if (!$('f_jatuhTempo').value) galat($('f_jatuhTempo'), 'Isi tanggal jatuh tempo.');
+        if (lolos($('dialogIsi'))) kirim('Menyimpan', 'simpanSurat', { jenis, kendaraanId, jatuhTempo: $('f_jatuhTempo').value, catatan: $('f_catatan').value.trim() });
+      }
+    });
+    dialog.hapus = lama ? { jenis, kendaraanId, judul: info.nama } : null;
+  }
+
+  /* ---------- Versi ---------- */
+  /** Membandingkan versi yang sedang berjalan dengan yang ada di GitHub Pages. Mengembalikan null jika tidak bisa dicek. */
+  async function versiTerbit() {
+    try { return (await (await fetch('./versi.json', { cache: 'no-store' })).json()).versi; } catch (e) { return null; }
+  }
+
+  async function gambarVersi() {
+    const terbit = await versiTerbit();
+    const el = $('versiAplikasi');
+    if (!el) return;
+    if (terbit === null) el.innerHTML = 'Belum bisa dicek, HP sedang offline';
+    else if (terbit === VERSI) el.innerHTML = '<span class="teks-aman">Sudah versi terbaru</span>';
+    else el.innerHTML = `<span class="teks-masalah">Ada versi ${aman(terbit)}. Ketuk untuk memuat ulang</span>`;
+  }
+
   function jadwal() {
     const k = kendaraanAktif();
     const harian = state.tabJadwal === 'harian';
     const daftar = k ? state.data.jadwal.filter((j) => j.kendaraanId === k.id) : [];
-    $('jadwal').innerHTML = kepala('Perawatan', k ? (harian ? tombolIkon('formHarian', 'bi-plus-lg', 'Tambah cek harian') : tombolIkon('km', 'bi-speedometer2', 'Isi KM')) : '', k ? pilihKendaraan(k) : '') + `
+    $('jadwal').innerHTML = kepala('Perawatan', k ? (state.tabJadwal === 'surat' ? '' : harian ? tombolIkon('formHarian', 'bi-plus-lg', 'Tambah cek harian') : tombolIkon('km', 'bi-speedometer2', 'Isi KM')) : '', k ? pilihKendaraan(k) : '') + `
       <div class="badan">
-        <div class="chip">${[['berkala', 'Berkala'], ['harian', 'Harian']].map(([v, t]) => `<button type="button" data-aksi="tabJadwal" data-nilai="${v}" aria-pressed="${state.tabJadwal === v}">${t}</button>`).join('')}</div>
-        ${harian && k ? '<div id="isiHarian" style="display:grid;gap:26px"></div>' : daftar.length ? `<div class="daftar">${daftar.map(itemJadwal).join('')}</div>` : kosong('bi-calendar-check', 'Belum ada jadwal untuk kendaraan ini. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}
+        <div class="chip">${[['berkala', 'Berkala'], ['harian', 'Harian'], ['surat', 'Pajak & SIM']].map(([v, t]) => `<button type="button" data-aksi="tabJadwal" data-nilai="${v}" aria-pressed="${state.tabJadwal === v}">${t}</button>`).join('')}</div>
+        ${state.tabJadwal === 'surat' && k ? isiSurat(k) : harian && k ? '<div id="isiHarian" style="display:grid;gap:26px"></div>' : daftar.length ? `<div class="daftar">${daftar.map(itemJadwal).join('')}</div>` : kosong('bi-calendar-check', 'Belum ada jadwal untuk kendaraan ini. Isi "Ganti lagi di KM" saat mencatat service.', 'catat', 'Catat service')}
       </div>`;
     if (harian && k) isiHarian(k);
   }
@@ -627,11 +704,16 @@
           </form></div>
         <div><div class="bagian-kepala"><h2>Data</h2></div>
           <a class="item" style="color:inherit;text-decoration:none" href="${aman(state.data.spreadsheetUrl)}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-spreadsheet"></i><span class="item-teks"><b>Buka spreadsheet</b><span>Unduh Excel atau PDF dari menu File</span></span><i class="bi bi-box-arrow-up-right"></i></a></div>
+        <div><div class="bagian-kepala"><h2>Versi</h2></div><div class="daftar">
+          <button type="button" class="item" data-aksi="muatHalaman"><i class="bi bi-phone"></i><span class="item-teks"><b>Aplikasi ${VERSI}</b><span>${tglTeks(TANGGAL_VERSI)}</span><span id="versiAplikasi">Memeriksa versi terbaru</span></span><i class="bi bi-arrow-clockwise"></i></button>
+          <div class="item"><i class="bi bi-cloud-check"></i><span class="item-teks"><b>Server ${aman(state.data.versi || 'lama')}</b>${serverLama() ? `<span class="teks-masalah">Kode.gs belum diperbarui ke versi ${VERSI_SERVER}</span>` : '<span class="teks-aman">Sudah sesuai dengan aplikasi</span>'}</span></div>
+        </div></div>
         <div><div class="bagian-kepala"><h2>Keamanan</h2></div><div class="daftar">
           <button type="button" class="item" data-aksi="gantiPin"><i class="bi bi-key"></i><span class="item-teks"><b>Ganti PIN</b><span>Perangkat lain harus masuk ulang</span></span></button>
           <button type="button" class="item" data-aksi="keluar"><i class="bi bi-box-arrow-left"></i><span class="item-teks"><b>Keluar dari perangkat ini</b><span>PIN diminta lagi saat dibuka</span></span></button>
         </div></div>
       </div>`;
+    gambarVersi();
   }
 
   /* ---------- Dialog dan form ---------- */
@@ -1106,6 +1188,20 @@
     },
     tabJadwal(el) { state.tabJadwal = el.dataset.nilai; jadwal(); },
     bukaBerkala() { state.tabJadwal = 'berkala'; navigateTo('jadwal'); },
+    bukaSurat() { state.tabJadwal = 'surat'; navigateTo('jadwal'); },
+    formSurat(el) { formSurat(el.dataset.jenis, el.dataset.kendaraan); },
+    perpanjangSurat(el) {
+      const { jenis, tanggal } = el.dataset;
+      // Masa berlaku SIM dihitung dari tanggal perpanjangan. Pajak dan plat mengikuti tanggal jatuh tempo lama.
+      $('f_jatuhTempo').value = tambahTahun(jenis.startsWith('SIM') ? hariIni() : tanggal, JENIS_SURAT[jenis].tahun);
+      dialog.berubah = true;
+      $('petunjukSurat').textContent = 'Cocokkan tanggal ini dengan surat yang baru, lalu ketuk Simpan.';
+    },
+    async hapusSurat() {
+      const h = dialog.hapus;
+      if (await konfirmasi(`Hapus pengingat "${h.judul}"?`)) kirim('Menghapus', 'simpanSurat', { jenis: h.jenis, kendaraanId: h.kendaraanId, jatuhTempo: '' });
+    },
+    muatHalaman() { location.reload(); },
     bukaHarian() { state.tabJadwal = 'harian'; navigateTo('jadwal'); },
     async buatHarian() {
       try { const r = await denganProses('Membuat daftar', () => server('buatHarian', kendaraanAktif().id)); terapkan(r.data); } catch (e) { pesan(e.message, true); }

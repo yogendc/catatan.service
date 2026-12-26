@@ -24,6 +24,7 @@ async function dariInternet(minta) {
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
+  if (e.request.url.includes('/versi.json')) return; // selalu dari internet, supaya hasil cek versi benar
   const cari = () => caches.match(e.request, { ignoreSearch: true });
   // Pustaka di folder vendor tidak berubah, jadi salinannya langsung dipakai agar cepat.
   if (e.request.url.includes('/vendor/')) e.respondWith(cari().then((r) => r || dariInternet(e.request)));
