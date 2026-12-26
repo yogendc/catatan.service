@@ -146,6 +146,26 @@ button.item:hover { background: var(--kartu-2); }
 .kunjungan-kaki .tautan { background: var(--kartu-2); }
 .kunjungan-kaki .bi { margin-right: 6px; }
 
+/* Warna per kendaraan. Merah dan kuning tidak dipakai karena sudah berarti Lewat dan Segera. */
+.warna-1 { --w-kuat: #1d5fbf; --w: #1d5fbf; --w-bg: #dbe8fb; }
+.warna-2 { --w-kuat: #b04a00; --w: #b04a00; --w-bg: #fde5d2; }
+.warna-3 { --w-kuat: #7a3db8; --w: #7a3db8; --w-bg: #eddffa; }
+.warna-4 { --w-kuat: #00707a; --w: #00707a; --w-bg: #cdeef0; }
+.warna-5 { --w-kuat: #b02a6f; --w: #b02a6f; --w-bg: #fbdcea; }
+.warna-6 { --w-kuat: #4d5a66; --w: #4d5a66; --w-bg: #e1e6eb; }
+.warna-7 { --w-kuat: #7a4a21; --w: #7a4a21; --w-bg: #efe0d2; }
+[data-theme="dark"] .warna-1 { --w: #8ab8ff; --w-bg: #14294a; }
+[data-theme="dark"] .warna-2 { --w: #ffab70; --w-bg: #43240f; }
+[data-theme="dark"] .warna-3 { --w: #cfa3ff; --w-bg: #33204a; }
+[data-theme="dark"] .warna-4 { --w: #66d9e0; --w-bg: #0b3639; }
+[data-theme="dark"] .warna-5 { --w: #ff9ccb; --w-bg: #451a30; }
+[data-theme="dark"] .warna-6 { --w: #b8c6d3; --w-bg: #27313a; }
+[data-theme="dark"] .warna-7 { --w: #dcb08a; --w-bg: #3a2817; }
+.ubin-warna { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--w-kuat, #55633f); color: #fff; font-size: 20px; }
+.kunjungan[class*="warna-"] .kunjungan-kepala { background: var(--w-bg); margin-bottom: 4px; padding-bottom: 14px; }
+.kunjungan[class*="warna-"] li:first-child { border-top: 0; }
+.kunjungan-kepala strong { color: var(--w, inherit); font-weight: 700; }
+
 /* Tools */
 .kemajuan { height: 12px; border-radius: 99px; background: var(--kartu-2); overflow: hidden; margin-top: 12px; }
 .kemajuan div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--lime-2), var(--lime-1)); }

@@ -34,6 +34,9 @@
   const jumlah = (daftar) => daftar.reduce((t, s) => t + (s.nominal || 0), 0);
   const cocok = (kata, ...isi) => kata.toLowerCase().split(/\s+/).every((k) => isi.join(' ').toLowerCase().includes(k));
   const kendaraanAktif = () => state.data.kendaraan.find((k) => k.id === state.kendaraanId) || state.data.kendaraan[0] || null;
+  /** Warna mengikuti urutan kendaraan ditambahkan, jadi kendaraan baru otomatis mendapat warna berikutnya. */
+  const JUMLAH_WARNA = 7;
+  const warnaKendaraan = (id) => { const i = state.data.kendaraan.findIndex((k) => k.id === id); return i < 0 ? '' : 'warna-' + (i % JUMLAH_WARNA + 1); };
   const ikonKendaraan = (k) => (k && k.jenis === 'Motor' ? 'bi-scooter' : 'bi-car-front');
   const opsi = (daftar, terpilih) => daftar.map(([v, t]) => `<option value="${aman(v)}"${v === terpilih ? ' selected' : ''}>${aman(t)}</option>`).join('');
 
@@ -169,7 +172,7 @@
     </button>`;
 
   function pilihKendaraan(k) {
-    return `<div class="pilih-kendaraan"><i class="bi ${ikonKendaraan(k)}"></i>
+    return `<div class="pilih-kendaraan ${warnaKendaraan(k.id)}"><i class="bi ${ikonKendaraan(k)} ubin-warna"></i>
       <select data-ubah="kendaraan" aria-label="Pilih kendaraan">${opsi(state.data.kendaraan.map((x) => [x.id, x.nama + (x.plat ? ' · ' + x.plat : '')]), k.id)}</select></div>`;
   }
 
@@ -296,8 +299,9 @@
       ? (state.data.service.length ? kosong('bi-search', 'Tidak ada catatan yang cocok dengan pencarian ini.') : kosong('bi-receipt', 'Belum ada catatan service.', 'catat', 'Catat service'))
       : `<div class="bagian-kepala"><span class="redup">${lolos.length} rincian</span><b class="angka">${rupiah(jumlah(lolos))}</b></div><div class="daftar" style="gap:14px">${urut.map((items) => {
         const s = items[0];
-        return `<article class="kunjungan">
-          <div class="kunjungan-kepala"><div><b>${tglTeks(s.tanggal)}</b><span class="redup">${aman((kendaraan[s.kendaraanId] || {}).nama || 'Kendaraan dihapus')}${s.km !== null ? ' · KM ' + ribuan(s.km) : ''}${s.bengkel ? ' · ' + aman(s.bengkel) : ''}</span></div><b class="angka">${rupiah(jumlah(items))}</b></div>
+        const k = kendaraan[s.kendaraanId];
+        return `<article class="kunjungan ${warnaKendaraan(s.kendaraanId)}">
+          <div class="kunjungan-kepala"><i class="bi ${ikonKendaraan(k)} ubin-warna"></i><div><b>${tglTeks(s.tanggal)}</b><span class="redup"><strong>${aman(k ? k.nama : 'Kendaraan dihapus')}</strong>${s.km !== null ? ' · KM ' + ribuan(s.km) : ''}${s.bengkel ? ' · ' + aman(s.bengkel) : ''}</span></div><b class="angka">${rupiah(jumlah(items))}</b></div>
           <ul>${items.map((i) => `<li><div>${aman(i.rincian)}${i.kmBerikut || i.tglBerikut ? `<small class="ganti">Ganti di ${targetTeks(i)}</small>` : ''}${i.keterangan ? `<small>${aman(i.keterangan)}</small>` : ''}</div><span class="angka">${rupiah(i.nominal || 0)}</span></li>`).join('')}</ul>
           <div class="kunjungan-kaki">
             <button type="button" class="tautan" data-aksi="ubahKunjungan" data-id="${aman(s.kunjunganId)}">Ubah</button>
